@@ -189,7 +189,7 @@ async def test_published_row_matches_the_model_feature_schema(captured_events):
     have drifted apart.
     """
     from backend.kafka.handlers import extract
-    from ml.fault_detector import load_testbed_model
+    from ml.test_bed_models.fault_detector import load_testbed_model
 
     _, feature_cols = load_testbed_model()
 
@@ -219,7 +219,7 @@ async def test_waveform_becomes_a_fault_ticket(captured_events):
     from backend.faults.schemas import FaultTicket
     from backend.faults.service import run_fault_diagnosis
     from backend.kafka.handlers import extract
-    from ml.scoring import classify_event_task, score_event_task
+    from ml.test_bed_models.scoring import classify_event_task, score_event_task
 
     buses = extract._state_for("ieee13").extractor.buses[:3]
     await _drive(extract.handle, buses, seconds=3.0, fault_bus=buses[0], fault_from=0.5)

@@ -48,7 +48,7 @@ ROOT_DIR = next(p for p in Path(__file__).resolve().parents if (p / "pyproject.t
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from ml.fault_detector import (  # noqa: E402
+from ml.test_bed_models.fault_detector import (  # noqa: E402
     FEATURE_FAMILIES,
     build_event_payload,
     load_testbed_model,

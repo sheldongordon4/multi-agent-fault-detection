@@ -42,7 +42,11 @@ if str(ROOT_DIR) not in sys.path:
 from ml.attribution import attribute  # noqa: E402
 from scripts.load_testbed import load_testbed  # noqa: E402
 
-MODEL_DIR = Path(__file__).resolve().parent / "models"  # ml/models
+# Anchored to ROOT_DIR, not to __file__.parent: these modules moved into
+# ml/test_bed_models/ and a parent-relative path followed them, so the loader
+# looked in an empty ml/test_bed_models/models while the trained pickles sat
+# in ml/models. Same marker-file rule as the sys.path block above.
+MODEL_DIR = ROOT_DIR / "ml" / "models"
 MODEL_DIR.mkdir(parents=True, exist_ok=True)
 # Named for the testbed path specifically; it used to share this directory with
 # the legacy baseline_isolation_forest.pkl, now deleted.

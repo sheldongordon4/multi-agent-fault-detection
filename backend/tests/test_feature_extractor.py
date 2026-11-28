@@ -1,12 +1,12 @@
 """
-Unit tests for the feature-extraction DSP (ml/feature_extractor.py):
+Unit tests for the feature-extraction DSP (ml/test_bed_models/feature_extractor.py):
 the single-bin DFT recovers a known amplitude/phase, per-cycle phasors are correct
 on a balanced 3-phase window, and reduced features are always finite (the §11 fix).
 """
 
 import math
 
-from ml.feature_extractor import FeatureExtractor
+from ml.test_bed_models.feature_extractor import FeatureExtractor
 
 _FAMILIES = [
     "min_Va_fault_pu",

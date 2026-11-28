@@ -2,7 +2,7 @@
 Detection service handler — EVENT path (docs/System_Architecture.md §4.2, §6.1).
 
 Consumes feeder.events (pre-reduced per-bus event rows = the output of feature
-extraction) and scores each with the testbed IsolationForest (ml.fault_detector).
+extraction) and scores each with the testbed IsolationForest (ml.test_bed_models.fault_detector).
 On a fault it publishes anomalies.detected carrying the verdict + most-disturbed
 buses. Detection is the TRIGGER — the coordinator runs no detection of its own
 (detection-as-trigger), so everything it needs to diagnose travels in the event.
@@ -12,7 +12,7 @@ import logging
 
 from backend.kafka import producer, topics
 from backend.kafka.executors import run_ml
-from ml.scoring import classify_event_task, score_event_task
+from ml.test_bed_models.scoring import classify_event_task, score_event_task
 
 logger = logging.getLogger(__name__)
 

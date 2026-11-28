@@ -91,7 +91,7 @@ async def run_ml(fn: Callable[..., T], *args: Any, **kwargs: Any) -> T:
     Run CPU-bound model work in a separate process.
 
     `fn` must be importable at module level and its arguments picklable — that's
-    why the callables live in ml/scoring.py and take plain dicts, loading the
+    why the callables live in ml/test_bed_models/scoring.py and take plain dicts, loading the
     models lazily inside each worker process instead of shipping them per call.
     """
     pool = ml_pool()
@@ -114,7 +114,7 @@ async def prewarm_ml() -> None:
     ~0.03s once warm. Without this that delay lands on the first real fault event.
     One task per worker, run concurrently so each picks up a different process.
     """
-    from ml.scoring import warm_models
+    from ml.test_bed_models.scoring import warm_models
 
     pool = ml_pool()
     if pool is None:

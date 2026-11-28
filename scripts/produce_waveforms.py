@@ -66,8 +66,8 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from backend.kafka import producer, topics  # noqa: E402
-from ml.fault_detector import load_testbed_model  # noqa: E402
-from ml.feature_extractor import _buses_from_cols  # noqa: E402
+from ml.test_bed_models.fault_detector import load_testbed_model  # noqa: E402
+from ml.test_bed_models.feature_extractor import _buses_from_cols  # noqa: E402
 
 NOMINAL_HZ = 60.0
 FS = 1920.0  # 32 samples/cycle

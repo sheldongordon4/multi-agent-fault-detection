@@ -2,12 +2,11 @@
 Event producer (docs/System_Architecture.md §4.1, event path).
 
 Replays pre-reduced per-bus event rows (the testbed feature schema) onto the
-feeder.events topic, one feeder snapshot at a time. This is the proof-of-concept
-stand-in for the live feature-extraction bridge (ml/feature_extractor): its DSP
-is implemented, but the streaming worker that would consume raw.signals and publish
-reduced rows to feeder.events isn't wired to Kafka yet (docs/System_Architecture.md
-§16). So instead of reducing raw 3-phase samples live, we replay rows that are
-already in the event schema. It drives the event-detector pipeline:
+feeder.events topic, one feeder snapshot at a time. This BYPASSES extraction BY
+DESIGN: the live bridge exists and is wired up (the `extraction` consumer group
+in backend/kafka/handlers/extract.py, driven by produce_waveforms.py), so this
+script is not a stand-in for a missing piece — it is the offline path, for
+working on detection and downstream without running the waveform producer. It drives the event-detector pipeline:
 feeder.events -> detection -> anomalies.detected -> coordinator -> faulttickets.
 
 Usage:

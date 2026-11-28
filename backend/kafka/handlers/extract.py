@@ -43,7 +43,7 @@ import uuid
 from typing import Any
 
 from backend.kafka import producer, topics, waveform
-from ml.feature_extractor import FeatureExtractor
+from ml.test_bed_models.feature_extractor import FeatureExtractor
 
 logger = logging.getLogger(__name__)
 

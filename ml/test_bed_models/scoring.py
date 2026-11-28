@@ -16,8 +16,8 @@ first call rather than having them pickled across the boundary per event.
 import logging
 from typing import Any
 
-from ml.fault_classifier import classify_event, load_classifier
-from ml.fault_detector import (
+from ml.test_bed_models.fault_classifier import classify_event, load_classifier
+from ml.test_bed_models.fault_detector import (
     build_event_payload,
     load_testbed_model,
     train_isoforest_on_testbed,

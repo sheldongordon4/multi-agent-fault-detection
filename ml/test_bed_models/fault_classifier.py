@@ -35,7 +35,11 @@ from scripts.load_testbed import feature_columns  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
-MODEL_DIR = Path(__file__).resolve().parent / "models"  # ml/models
+# Anchored to ROOT_DIR, not to __file__.parent: these modules moved into
+# ml/test_bed_models/ and a parent-relative path followed them, so the loader
+# looked in an empty ml/test_bed_models/models while the trained pickles sat
+# in ml/models. Same marker-file rule as the sys.path block above.
+MODEL_DIR = ROOT_DIR / "ml" / "models"
 MODEL_DIR.mkdir(parents=True, exist_ok=True)
 CLASSIFIER_PATH = MODEL_DIR / "fault_classifier.pkl"
 

@@ -75,7 +75,7 @@ def _run(fault: str):
 
     from backend.kafka import waveform
     from backend.kafka.handlers.extract import SAG_THRESHOLD, UNBALANCE_THRESHOLD
-    from ml.feature_extractor import FeatureExtractor
+    from ml.test_bed_models.feature_extractor import FeatureExtractor
 
     fx = FeatureExtractor(feeder="ieee13", mode="triggered")
     fired_at = None
@@ -127,8 +127,8 @@ def test_a_healthy_feeder_does_not_trigger():
 
 @pytest.mark.parametrize("fault", CLASSIFIED_CORRECTLY)
 def test_injected_fault_is_classified_correctly(fault: str):
-    from ml.fault_classifier import classify_event
-    from ml.fault_detector import detect_event
+    from ml.test_bed_models.fault_classifier import classify_event
+    from ml.test_bed_models.fault_detector import detect_event
 
     fired_at, row = _run(fault)
 

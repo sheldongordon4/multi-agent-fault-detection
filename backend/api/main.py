@@ -36,7 +36,7 @@ async def lifespan(app: FastAPI):
         try:
             from backend.kafka.admin import ensure_topics
             from backend.kafka.workers import start_workers
-            from ml.scoring import warm_models
+            from ml.test_bed_models.scoring import warm_models
 
             await asyncio.to_thread(ensure_topics)
 

@@ -25,7 +25,7 @@ def main() -> None:
     ensure_topics()
 
     print("[bootstrap] event detector (train if missing)...")
-    from ml.fault_detector import load_testbed_model, train_isoforest_on_testbed
+    from ml.test_bed_models.fault_detector import load_testbed_model, train_isoforest_on_testbed
 
     try:
         load_testbed_model()
@@ -34,7 +34,7 @@ def main() -> None:
         train_isoforest_on_testbed("data/generated/normal_train_013.csv")
 
     print("[bootstrap] fault classifier (train if missing)...")
-    from ml.fault_classifier import load_classifier, train_classifier
+    from ml.test_bed_models.fault_classifier import load_classifier, train_classifier
 
     try:
         load_classifier()

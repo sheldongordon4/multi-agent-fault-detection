@@ -5,10 +5,10 @@ Authoritative design: `docs/System_Architecture.md`. This file describes the
 
 ## Detection-as-trigger
 
-Detection is **not** an LLM tool. The event IsolationForest (`ml/fault_detector.py`)
+Detection is **not** an LLM tool. The event IsolationForest (`../ml/test_bed_models/fault_detector.py`)
 scores each `feeder.events` row upstream and, on a fault, publishes an
 `anomalies.detected` event carrying the verdict, the most-disturbed buses, and —
-when the supervised classifier (`ml/fault_classifier.py`) is trained — the predicted
+when the supervised classifier (`../ml/test_bed_models/fault_classifier.py`) is trained — the predicted
 `fault_type` / `fault_category` / `location_km`. The coordinator is *woken* by that
 event; it runs no detection of its own.
 
