@@ -146,10 +146,51 @@ services:
     tty: true
   
 
+  # ── Spark batch jobs (profile: lake) ──────────────────────────────────────
+  #
+  # Profiled AND one-shot. Run a job and let the container go:
+  #
+  #   docker compose -f docker-compose.dev.yaml run --rm spark python pipelines/smoke.py
+  #
+  # Naming the service enables its profile automatically, so no --profile flag
+  # is needed. `up -d` deliberately never starts it: a single-node local[*]
+  # driver is not a daemon, so an idle Spark container would only hold RAM.
+  #
+  # Spark here is BATCH/OFFLINE ONLY. The six live consumer groups keep the
+  # sub-second ticket path and nothing in this service touches them.
+  spark:
+    profiles: ["lake"]
+    build:
+      # Repo root, like app — the jobs import ml/, which imports scripts/.
+      context: .
+      dockerfile: pipelines/docker/Dockerfile
+    volumes:
+      # The lake is a NAMED VOLUME, never a bind mount from the repo: it holds
+      # regenerable output, not source, and this keeps bulk data out of git by
+      # construction rather than by remembering to .gitignore it.
+      - lake_data:/lake
+      # Source and inputs, so editing a job needs no image rebuild.
+      - ./pipelines:/app/pipelines
+      - ./ml:/app/ml
+      - ./scripts:/app/scripts
+      - ./data:/app/data:ro
+    environment:
+      LAKE_ROOT: /lake
+      # Applied by the jobs to the SparkSession builder, NOT read by Spark
+      # itself — see pipelines/smoke.py. Spark defaults to 200 shuffle
+      # partitions, which on a single box means 200 tiny tasks whose scheduling
+      # costs more than the work; roughly 2x cores is the right order.
+      SPARK_SHUFFLE_PARTITIONS: 8
+      SPARK_DRIVER_MEMORY: 2g
+    networks:
+      - mafd-network
+
+
 volumes:
   db_data:
   kafka_data:
   client_node_modules:
+  lake_data:
 
 
 networks:

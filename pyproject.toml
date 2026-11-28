@@ -12,25 +12,28 @@ dependencies = [
     "pydantic-settings>=2.2",
     "python-dotenv>=1.0",
     "python-multipart>=0.0.9",
-
     # Persistence
     "sqlalchemy[asyncio]>=2.0",
     "asyncpg>=0.29",
     "alembic>=1.13",
     "python-ulid>=2.0",
-
     # Event bus
     "confluent-kafka>=2.3",
-
     # ML / DSP
-    "pandas>=2.0",
+    # <3 on purpose: PySpark 4.3 warns it does not fully support pandas 3,
+    # and pipelines/ crosses the Spark<->pandas boundary. Mirrored in the
+    # lake group below so the app and the Spark image cannot drift apart.
+    "pandas>=2.0,<3",
+    # The Spark->pandas handoff: pipelines/pq_spark.py writes Parquet and the
+    # training side reads it back. pandas cannot read Parquet at all without
+    # an engine, and pyspark wants it for toPandas() Arrow conversion.
+    "pyarrow>=18.0",
     "numpy>=1.26",
     "scikit-learn>=1.3",
     "xgboost>=2.0",
     # Declared explicitly, though sentence-transformers would pull it anyway, so
     # that [tool.uv.sources] below can pin it to the CPU wheel index.
     "torch>=2.0",
-
     # Coordinator + RAG
     "langchain>=0.3",
     "langchain-community>=0.3",
@@ -42,7 +45,6 @@ dependencies = [
     "chromadb>=0.5",
     "tiktoken>=0.7",
     "sentence-transformers>=3.0",
-
     "requests>=2.31",
 ]
 
@@ -56,6 +58,18 @@ dev = [
     "httpx>=0.27",
     "ruff>=0.6",
     "mypy>=1.10",
+]
+# Installed ONLY by `uv sync --only-group lake` (pipelines/docker/Dockerfile).
+# pandas/numpy/scikit-learn are MIRRORED from [project] on purpose: --only-group
+# installs nothing else, and these are everything pipelines/ reaches through
+# ml/ and scripts/load_testbed.py. uv.lock pins the exact versions, so the
+# Spark image and the app image cannot drift -- only the constraints are
+# written twice, never the resolved versions.
+lake = [
+    "pyspark>=4.3.0",
+    "pandas>=2.0,<3",
+    "pyarrow>=18.0",
+    "scikit-learn>=1.3",
 ]
 
 [tool.uv]
