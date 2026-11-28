@@ -4,7 +4,7 @@ SECTION: 8.2 Automatic Reclosing
 URL: https://internal.example/sops/recloser_operation_and_lockout
 
 SYNTHETIC REFERENCE — generated for the MAFD knowledge base from standard
-protection practice (IEEE C37 series conventions). Not an approved JPS
+protection practice (IEEE C37 series conventions). Not an approved utility
 procedure; review and adopt through the utility's own document control before
 any operational use.
 

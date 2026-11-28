@@ -9,6 +9,10 @@ This file is a **summary**. Before any non-trivial work, also read the companion
 - **`docs/System_Architecture.md`** — authoritative design, the as-built status + near-term TODO (§16), and open decisions (§14). Start here.
 - **`docs/AGENT_ARCHITECTURE.md`** — the coordinator agent (detection-as-trigger, `kb_retrieve`, `FaultTicket`).
 - **`docs/API_Reference.md`** — the HTTP endpoints.
+- **`docs/Power_Lab_PQ_Data.md`** — NOT IN GIT (gitignored: it quotes real meter readings and a
+  real device MAC, so it is derived from the delivery). It is on disk in a working checkout
+  and is still required reading — the utility's real meter export: what it can and cannot do,
+  and the assumptions it is read under. Read before touching `ml/scripts/pq_loader.py`.
 
 If any of these disagree with this file, treat `docs/System_Architecture.md` as authoritative and reconcile.
 
@@ -36,8 +40,8 @@ See `docs/System_Architecture.md` for the full target design and the as-built no
 scripts/produce_waveforms.py ─▶ raw.signals ─▶ [extraction]  backend/kafka/handlers/extract
                                                    │   FeatureExtractor: 1-cycle DFT → reduced row
                                                    ▼
-                                             feeder.events ─▶ [detection]  ml/fault_detector (IsolationForest)
-                                                   │   + ml/fault_classifier (RandomForest: type/category/location)
+                                             feeder.events ─▶ [detection]  ml/test_bed_models/fault_detector (IsolationForest)
+                                                   │   + ml/test_bed_models/fault_classifier (RandomForest: type/category/location)
                                                    │  publishes verdict + most-disturbed buses + classification
                                                    ▼
                                              anomalies.detected ─▶ [coordinator]  backend/faults
@@ -109,19 +113,68 @@ backend/
                        RawSignal schema in schemas.py that it implements
   alembic/ + alembic.ini   migrations
 
-ml/        TOP-LEVEL package, a sibling of backend/ — not backend/ml/:
-  fault_detector.py    PRIMARY detection — testbed event IsolationForest (per-bus feature rows)
-  fault_classifier.py  supervised RandomForest — fault type / category / location
-  feature_extractor.py raw 3-phase → event row bridge (1-cycle DFT); driven live by backend/kafka/handlers/extract.py
+ml/        TOP-LEVEL package, a sibling of backend/ — not backend/ml/.
+           Split in two by DATA SOURCE, which is the only split that matters here:
+           the testbed models score simulated waveform-derived rows, the Power Lab
+           tooling reads a real meter's interval export, and no model reads both.
+  test_bed_models/     THE SIMULATED-TESTBED PATH (the live Kafka pipeline):
+    fault_detector.py    PRIMARY detection — testbed event IsolationForest (per-bus feature rows)
+    fault_classifier.py  supervised RandomForest — fault type / category / location
+    feature_extractor.py raw 3-phase → event row bridge (1-cycle DFT); driven live by backend/kafka/handlers/extract.py
+    scoring.py           the picklable task callables the ML ProcessPoolExecutor runs
+                         (plain dicts in, dicts out — see backend/kafka/executors.py)
+  scripts/             THE Power Lab REAL-DATA LOADERS (offline; nothing live imports these):
+    pq_loader.py         Power Lab REAL meter export -> analysis frame. Interval PQ data, NOT
+                         waveform: the testbed model cannot score it (docs/Power_Lab_PQ_Data.md).
+                         Every unknown about the export lives in PQConfig with a VERIFY
+                         note — change the dataclass, not the function bodies.
+    event_loader.py      Power Lab meter EVENT LOG -> condition intervals -> LABELS for the PQ
+                         rows. The two files are features (PQ) + labels (events); the join
+                         is label_pq_rows(). Sag rows are stamped at the END of the sag,
+                         so start = timestamp - duration. A sag beside a power-down is an
+                         OUTAGE, not a fault — see EventConfig.outage_window_seconds.
+  pq_detector.py       SIBLING of test_bed_models/fault_detector, not a replacement.
+                       Scores a METER-INTERVAL row (one point on the network, volts and
+                       amps) where the testbed detector scores a feeder-wide per-unit
+                       event row. Trains on intervals whose eight diag flags are all
+                       clear, scales its features, and takes its threshold from held-out
+                       normal data rather than from sklearn's `contamination`.
   attribution.py       why a row scored anomalous (feature deltas vs the normal baseline)
   NOTE: these resolve the repo root by finding pyproject.toml, NOT by counting
-  parents — a hard-coded depth broke silently when the package moved.
+  parents — a hard-coded depth broke silently when the package moved. For the same
+  reason MODEL_DIR is anchored to ROOT_DIR: after the move into test_bed_models/ a
+  __file__.parent anchor pointed at an empty dir the import-time mkdir had created,
+  so a wrong path failed as a missing pickle.
 
 docker/    Dockerfile + entrypoint.sh (waits for infra → migrate → build KB → uvicorn)
-scripts/   15 files. bootstrap.py (topics+models+KB), produce_waveforms.py (LIVE driver), produce_events.py (offline replay), refresh_kb.py, reproduce_steps_1_4.py + reproduce_step{4,5,6,7}*.py (paper reproduction), generate_normal_data.py, analyze_testbed.py, validate_isoforest.py, llm_smoke_test.py, load_testbed.py
-           NOTE: load_testbed.py is NOT a standalone script — ml/fault_detector.py and
-           ml/fault_classifier.py import it, which is why the Docker build context is the repo root
+pipelines/ SPARK BATCH, offline only — nothing here touches the six live consumer
+           groups. pq_spark.py is pq_loader's derivations as Spark column expressions,
+           so the ~30-50 GB Power Lab delivery can be reduced once to Parquet; it imports
+           PQConfig from ml/scripts/pq_loader rather than keeping a copy, and
+           backend/tests/test_pq_spark.py runs both paths over one CSV and requires
+           every derived column to agree to 1e-9. SPARK REDUCES, PANDAS TRAINS.
+           smoke.py proves read + shuffle + write really work. docker/Dockerfile is
+           the Spark image; the compose `spark` service is PROFILED and ONE-SHOT, so
+           `up -d` never leaves an idle JVM holding RAM, and the lake is a NAMED
+           VOLUME, never a bind mount — bulk output stays out of git by construction.
+           Deps live in the `lake` dependency group: `uv sync --group lake`, since a
+           bare `uv sync` prunes pyspark back out of .venv.
+scripts/   17 files. bootstrap.py (topics+models+KB), produce_waveforms.py (LIVE driver), produce_events.py (offline replay), refresh_kb.py, reproduce_steps_1_4.py + reproduce_step{4,5,6,7}*.py (paper reproduction), generate_normal_data.py, analyze_testbed.py, validate_isoforest.py, llm_smoke_test.py, load_testbed.py, analyze_pq.py (Power Lab PQ feature study), event_frequency.py (which event codes each
+           feeder logs and how often — a census over the event log, counts + per-meter
+           rates + a code×feeder matrix; forces drop_housekeeping=False, because a
+           census that silently omits a code is wrong)
+           NOTE: load_testbed.py is NOT a standalone script — ml/test_bed_models/fault_detector.py and
+           ml/test_bed_models/fault_classifier.py import it, which is why the Docker build context is the repo root
 data/      sop/ (SOP .md)  synthetic/ (LEGACY, deprecating)  generated/ (normal_train, validation)  testbed/ (LARGE — see rules)
+           power_lab/ FULLY GITIGNORED, no exceptions — real utility meter data never goes to
+           GitHub, and neither does anything derived from it: the 98-column header, any
+           analysis output, and docs/Power_Lab_PQ_Data.md itself are all ignored. `*.csv` is
+           ignored repo-wide for the same reason, which does NOT untrack the eight
+           data/testbed/*.csv already in history (gitignore never applies to tracked
+           files) but does stop a new one riding along in `git add -A`.
+           Consequence to know: pq_loader's HEADER_REFERENCE and the four tests that
+           read it SKIP in a fresh clone. That is the designed behaviour, not a break
+           — get the header from the delivery, not from git.
 docs/      System_Architecture.md (authoritative), API_Reference.md, Agent_Architecture.md, Knowledge_Base_Index.md
 frontend/  React operator console (Vite + React 19 + Tailwind v4 + shadcn/Radix, TanStack Query, Zustand).
            features/{incidents,map,overview,assignments}/ · shared/ · app/{routes,layouts,store}
@@ -145,7 +198,12 @@ frontend/  React operator console (Vite + React 19 + Tailwind v4 + shadcn/Radix,
            Work on /assignments, Diagnosis on the map. It fetches by incident id
            and takes its height from its parent — don't give it
            viewport-relative sizing or a second copy.
-backend/tests/ test_api.py (AsyncClient+ASGITransport), test_assignments.py (routes + real-DB integration), test_feature_extractor.py, test_fault_ticket_schema.py, test_health.py
+backend/tests/ test_api.py (AsyncClient+ASGITransport), test_assignments.py (routes + real-DB integration), test_feature_extractor.py, test_fault_ticket_schema.py, test_pq_loader.py (sequence maths +
+               every PQConfig assumption-detector; skips if the header is absent),
+               test_event_loader.py (SET/CLEAR pairing incl. censoring, sag->fault-type,
+               the join), test_pq_detector.py, test_pq_spark.py (PANDAS<->SPARK PARITY:
+               both paths over one CSV, every derived column equal to 1e-9 — the test
+               that stops the two implementations drifting), test_health.py
 ```
 
 ---
@@ -182,7 +240,7 @@ Source: **https://github.com/zhanymkanov/fastapi-best-practices** (its `README.m
 - **The extraction trigger is latched in the handler**, not in `FeatureExtractor.cut_window()` — that fires at "now", so its window always ends `window_seconds` in the future, which a live worker can never wait out. Use `window_around(t_fire)` for streaming.
 - **`FeatureExtractor.ingest` is on the hot path** (~1.9k samples/s per bus). Buffers are deques pruned from the front; rebuilding the list per sample measured 3.5k samples/s total, which could not sustain two buses live. Partition by `feeder`/`bus_id`/`incident_id`.
 - **Embedding dim change requires a KB rebuild** (`scripts/refresh_kb.py`).
-- **SOP-005..012 are SYNTHETIC references**, generated from standard protection practice and marked as such in their own body text. Not approved utility procedures — don't describe them as JPS's.
+- **SOP-005..012 are SYNTHETIC references**, generated from standard protection practice and marked as such in their own body text. Not approved utility procedures — don't describe them as the utility's.
 - **Query the KB with descriptions, not codes.** `FAULT_QUERY_TERMS` (`backend/faults/constants.py`) expands `SLG`/`LL`/`OPEN_1PH`... before retrieval; a bare code retrieves the wrong SOP. Phrase terms positively — negations like "no ground path" embed as their own opposite. Adding a classifier label without adding query terms is caught by `backend/tests/test_kb_retrieval.py`.
 - **Ticket citations are re-verified**, not trusted: `_restore_citation_snippets` replaces LLM-written snippets with the real KB text by `source_id` and drops unknown ids.
 

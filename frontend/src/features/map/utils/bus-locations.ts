@@ -2,7 +2,7 @@
  * Where each monitored bus sits on the map.
  *
  * PLACEHOLDER LOCATIONS — the town coordinates are real, but the bus -> town
- * assignment is invented. JPS grid topology is not public, so nothing here is an
+ * assignment is invented. The real grid topology is not public, so nothing here is an
  * actual substation location. Replace `lat`/`lng`/`name`/`parish` with real values
  * when you have them; nothing else needs to change.
  *

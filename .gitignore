@@ -9,12 +9,13 @@ project_requirements/
 *.docx
 data/generated/
 
-# Regenerable build artifacts (Chroma KB, demo signals, incidents) — rebuilt by
-# scripts/refresh_kb.py / scripts/bootstrap.py, never committed.
+
+data/power_lab/*
+
+
+
 artifacts/
 
-# Test reports. CI writes this with --junitxml and the skip/empty-run gate
-# parses it; running the same pytest command locally leaves one behind.
 junit.xml
 
 srccopy
@@ -24,3 +25,9 @@ scripts/reproduce_step1_generate_data.py
 scripts/reproduce_step2_detection.py
 scripts/reproduce_step3_classification.py
 scripts/reproduce_step4_latency.py
+
+*.csv
+*.parquet
+
+
+docs/Power_Lab_PQ_Data.md

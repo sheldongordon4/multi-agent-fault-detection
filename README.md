@@ -16,8 +16,8 @@ pipeline** of decoupled services connected by **Kafka**.
 scripts/produce_waveforms.py ─▶ raw.signals ─▶ [extraction]  backend/kafka/handlers/extract
                                                    │   FeatureExtractor: 1-cycle DFT → reduced event row
                                                    ▼
-                                             feeder.events ─▶ [detection]  ml/fault_detector (IsolationForest)
-                                                   │   + ml/fault_classifier (RandomForest: type/category/location)
+                                             feeder.events ─▶ [detection]  ml/test_bed_models/fault_detector (IsolationForest)
+                                                   │   + ml/test_bed_models/fault_classifier (RandomForest: type/category/location)
                                                    │  publishes verdict + most-disturbed buses + classification
                                                    ▼
                                              anomalies.detected ─▶ [coordinator]  backend/faults

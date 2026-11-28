@@ -19,7 +19,7 @@ operator is making and the reason this number belongs on the ticket.
 
 SYNTHETIC COUNTS — REPLACE BEFORE OPERATIONAL USE
 -------------------------------------------------
-JPS does not publish per-feeder customer counts, so the numbers below are
+The utility does not publish per-feeder customer counts, so the numbers below are
 invented at plausible magnitudes for the towns the buses are mapped to (see the
 frontend's bus-locations.ts, which is placeholder in the same way and for the
 same reason). The NESTING is real — it follows the IEEE13 radial topology — but

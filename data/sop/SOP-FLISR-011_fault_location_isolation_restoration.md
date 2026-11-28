@@ -4,7 +4,7 @@ SECTION: 8.1 Restoration Sequence
 URL: https://internal.example/sops/fault_location_isolation_restoration
 
 SYNTHETIC REFERENCE — generated for the MAFD knowledge base from standard
-protection practice (IEEE C37 series conventions). Not an approved JPS
+protection practice (IEEE C37 series conventions). Not an approved utility
 procedure; review and adopt through the utility's own document control before
 any operational use.
 

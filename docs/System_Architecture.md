@@ -1,8 +1,8 @@
 # Multi-Agent Fault Detection (MAFD) — Target System Architecture
 
 **Status:** Proposal / design
-**Audience:** Engineering team + utility (JPS) stakeholders
-**Scope of this document:** the _target_ event-driven architecture the project is moving toward, the ML approach behind "cover all faults," the key design decisions and their rationale, and the path from a testbed proof-of-concept to a JPS-scale deployment.
+**Audience:** Engineering team + utility (Power Lab) stakeholders
+**Scope of this document:** the _target_ event-driven architecture the project is moving toward, the ML approach behind "cover all faults," the key design decisions and their rationale, and the path from a testbed proof-of-concept to a Power Lab-scale deployment.
 
 ---
 
@@ -14,7 +14,7 @@
   - [2. Goals \& scope](#2-goals--scope)
   - [3. High-level architecture](#3-high-level-architecture)
   - [4. Components (services)](#4-components-services)
-    - [4.1 Signal producer (Simulation → later JPS SCADA)](#41-signal-producer-simulation--later-jps-scada)
+    - [4.1 Signal producer (Simulation → later Power Lab SCADA)](#41-signal-producer-simulation--later-power_lab-scada)
     - [4.2 Detection \& Classification service](#42-detection--classification-service)
     - [4.3 Coordinator (diagnosis) service](#43-coordinator-diagnosis-service)
     - [4.4 Streaming service](#44-streaming-service)
@@ -32,7 +32,7 @@
   - [9. Cross-cutting concerns](#9-cross-cutting-concerns)
   - [10. Mapping from the current repo](#10-mapping-from-the-current-repo)
   - [11. Data quality notes (testbed)](#11-data-quality-notes-testbed)
-  - [12. Scaling to JPS](#12-scaling-to-jps)
+  - [12. Scaling to Power Lab](#12-scaling-to-power_lab)
   - [13. Delivery phases](#13-delivery-phases)
   - [14. Open decisions](#14-open-decisions)
   - [15. Key design decisions (summary)](#15-key-design-decisions-summary)
@@ -49,7 +49,7 @@ MAFD is a fault detection, classification, and diagnosis system for electrical p
 
 ## 2. Goals & scope
 
-**Primary goal:** prove the system works end-to-end on a controlled testbed with real and simulated data, then scale to JPS.
+**Primary goal:** prove the system works end-to-end on a controlled testbed with real and simulated data, then scale to Power Lab.
 
 - **Cover all faults** — short-circuit faults (SLG, LL, LLG, LLL, LLLG), open-conductor faults (1/2/3-phase), bolted and impedance variants, plus slow operational anomalies (overload, theft, miscoordination).
 - **Fast** — sub-minute trigger-to-diagnosis.
@@ -58,7 +58,7 @@ MAFD is a fault detection, classification, and diagnosis system for electrical p
 
 **In scope now (proof-of-concept):** event-driven pipeline; supervised fault classifier + locator trained on testbed data (IEEE 13-node and IEEE 34-node feeders); operational anomaly detector; SOP retrieval; ticketing; live UI.
 
-**Out of scope now (later phases):** JPS-scale SCADA integration, AMI fusion for theft localization, historical time-series storage for replay.
+**Out of scope now (later phases):** Power Lab-scale SCADA integration, AMI fusion for theft localization, historical time-series storage for replay.
 
 ---
 
@@ -69,7 +69,7 @@ The system is an **event-driven pipeline** of decoupled services connected by **
 ```
  ┌─────────────────────────┐
  │ Simulation / (later)     │   per-second readings per bus
- │ JPS SCADA  [PRODUCER]    │
+ │ Power Lab SCADA  [PRODUCER]    │
  └───────────┬─────────────┘
              ▼
         TOPIC: raw.signals   ── partitioned by bus_id (per-bus ordering) ──┐
@@ -112,19 +112,19 @@ The system is an **event-driven pipeline** of decoupled services connected by **
 
 **Why event-driven / Kafka.** Decoupling lets each concern (detection, diagnosis, notification, persistence) scale and fail independently. Kafka's **per-partition ordering** is exactly the guarantee the per-bus detection logic needs, and **consumer-group fan-out** lets notification and persistence both consume tickets without coordination.
 
-> **As-built note.** The diagram above is the _target_; the chain it describes now runs. `raw.signals` carries **3-phase waveform frames** (one cycle per bus per message, `backend/kafka/waveform.py`) and is read by **two** consumer groups: `extraction` (`backend/kafka/handlers/extract.py`) reduces frames to per-bus event rows and publishes them to `feeder.events`, and `streaming` collapses the same frame to per-cycle RMS for the chart. Detection then scores the row with the **event-level IsolationForest** (`ml/fault_detector.py`) plus the supervised classifier (`ml/fault_classifier.py`). Detection is a pure trigger — the Coordinator's only tool is `kb_retrieve`. See §4.2. What the diagram still describes as target rather than built is the **per-bus hysteresis state machine** (§7): the extraction worker latches on a disturbance and emits one event with a cooldown, which is the same intent in a simpler form. `scripts/produce_events.py` still replays pre-reduced rows straight onto `feeder.events` for offline work, bypassing extraction by design.
+> **As-built note.** The diagram above is the _target_; the chain it describes now runs. `raw.signals` carries **3-phase waveform frames** (one cycle per bus per message, `backend/kafka/waveform.py`) and is read by **two** consumer groups: `extraction` (`backend/kafka/handlers/extract.py`) reduces frames to per-bus event rows and publishes them to `feeder.events`, and `streaming` collapses the same frame to per-cycle RMS for the chart. Detection then scores the row with the **event-level IsolationForest** (`../ml/test_bed_models/fault_detector.py`) plus the supervised classifier (`../ml/test_bed_models/fault_classifier.py`). Detection is a pure trigger — the Coordinator's only tool is `kb_retrieve`. See §4.2. What the diagram still describes as target rather than built is the **per-bus hysteresis state machine** (§7): the extraction worker latches on a disturbance and emits one event with a cooldown, which is the same intent in a simpler form. `scripts/produce_events.py` still replays pre-reduced rows straight onto `feeder.events` for offline work, bypassing extraction by design.
 
 ---
 
 ## 4. Components (services)
 
-### 4.1 Signal producer (Simulation → later JPS SCADA)
+### 4.1 Signal producer (Simulation → later Power Lab SCADA)
 
-Publishes per-bus, per-timestamp readings to `raw.signals`. In the proof-of-concept this is the simulator / testbed feed. In production it is a **read-only** tap into JPS's SCADA/EMS (via the historian API or an ICCP/DNP3 gateway). The producer never controls anything.
+Publishes per-bus, per-timestamp readings to `raw.signals`. In the proof-of-concept this is the simulator / testbed feed. In production it is a **read-only** tap into Power Lab's SCADA/EMS (via the historian API or an ICCP/DNP3 gateway). The producer never controls anything.
 
 ### 4.2 Detection & Classification service
 
-**As-built:** consumes `feeder.events` — pre-reduced **per-bus event rows** (one row = one feeder snapshot in the testbed feature schema: `min_Va`, `max_Ia`, `max_I0_I1`, `max_I2_I1`, `mean_Vunb`, `recovery_Va` per bus). Scores each event with the **event-level IsolationForest** (`ml/fault_detector.py`, trained unsupervised on NORMAL rows) and, on a fault, runs the **supervised classifier** (`ml/fault_classifier.py`, RandomForest) to attach `fault_type` / `fault_category` / `location`. It emits exactly **one** `anomalies.detected` event carrying the verdict (`isFault`, anomaly score, severity), the **most-disturbed buses** (ranked by deepest voltage sag), and the `classification` — so the event is actionable.
+**As-built:** consumes `feeder.events` — pre-reduced **per-bus event rows** (one row = one feeder snapshot in the testbed feature schema: `min_Va`, `max_Ia`, `max_I0_I1`, `max_I2_I1`, `mean_Vunb`, `recovery_Va` per bus). Scores each event with the **event-level IsolationForest** (`../ml/test_bed_models/fault_detector.py`, trained unsupervised on NORMAL rows) and, on a fault, runs the **supervised classifier** (`../ml/test_bed_models/fault_classifier.py`, RandomForest) to attach `fault_type` / `fault_category` / `location`. It emits exactly **one** `anomalies.detected` event carrying the verdict (`isFault`, anomaly score, severity), the **most-disturbed buses** (ranked by deepest voltage sag), and the `classification` — so the event is actionable.
 
 > Where `feeder.events` comes from: the **feature-extraction bridge**, now live as the `extraction` consumer group (`backend/kafka/handlers/extract.py`). It consumes `raw.signals` waveform frames, feeds a per-feeder `FeatureExtractor` (1-cycle DFT phasors + Fortescue sequence), and publishes the reduced row to `feeder.events` when a disturbance window closes. Three details are load-bearing: the trigger is **latched by the handler**, not by `cut_window()` (which fires at "now", so its window always ends `window_seconds` in the future — fine for a batch caller holding the whole waveform, unwaitable for a live one); the gate tests **sag OR current unbalance**, because unbalanced faults barely move voltage at the measuring point while balanced faults are by definition *more* balanced than a healthy feeder, so either test alone drops most of the fault classes; and the handler **does not score** — that stays in `detect.handle`, one verdict in one place. `scripts/produce_events.py` still replays pre-computed rows over `data/generated/validation_013.csv` for offline work.
 
@@ -215,7 +215,7 @@ Trained on the testbed (IEEE 13-node and IEEE 34-node feeders). Each training ro
 
 **Two sub-models, split by transferability:**
 
-- **Type / category classifier → feeder-agnostic.** The discriminating signatures are physics, not topology (`I0/I1` ⇒ ground, `I2/I1` ⇒ unbalance, both ~0 ⇒ 3-phase). Build it on **topology-independent aggregate features** (e.g. max `I0/I1` anywhere, deepest sag across buses, count of buses with `min_Va < 0.5`, mean unbalance on faulted buses). This trains across _both_ feeders at once and **transfers to new feeders, including JPS's**.
+- **Type / category classifier → feeder-agnostic.** The discriminating signatures are physics, not topology (`I0/I1` ⇒ ground, `I2/I1` ⇒ unbalance, both ~0 ⇒ 3-phase). Build it on **topology-independent aggregate features** (e.g. max `I0/I1` anywhere, deepest sag across buses, count of buses with `min_Va < 0.5`, mean unbalance on faulted buses). This trains across _both_ feeders at once and **transfers to new feeders, including Power Lab's**.
 - **Location regressor → feeder-specific.** "km along branch X" only means something against a known topology — so location is a per-feeder (or topology-aware) model, refined later.
 
 **Recommended model:** gradient-boosted trees (LightGBM / XGBoost) for the classifier and regressor — strong on tabular, fast, interpretable. A small neural net is an alternative.
@@ -283,8 +283,8 @@ This requires each bus's readings to arrive **in order**, which is why `raw.sign
 
 ## 9. Cross-cutting concerns
 
-- **OT/IT isolation (non-negotiable for JPS).** The system sits in a separate network zone, consumes a **copy** of SCADA data, and is **physically incapable of issuing control commands** (IEC 62443 / NERC-CIP-style principles).
-- **Data sovereignty → self-hosted models.** Grid operational data must not leave JPS premises. The **LLM is a self-hosted open model** (e.g. Llama / Mistral / Qwen) and **embeddings are a self-hosted open model** (HuggingFace `sentence-transformers`, e.g. `bge-small-en-v1.5`). The cloud LLM path is out of scope for production. The existing local fallback becomes the _primary_ offline-capable path.
+- **OT/IT isolation (non-negotiable for Power Lab).** The system sits in a separate network zone, consumes a **copy** of SCADA data, and is **physically incapable of issuing control commands** (IEC 62443 / NERC-CIP-style principles).
+- **Data sovereignty → self-hosted models.** Grid operational data must not leave Power Lab premises. The **LLM is a self-hosted open model** (e.g. Llama / Mistral / Qwen) and **embeddings are a self-hosted open model** (HuggingFace `sentence-transformers`, e.g. `bge-small-en-v1.5`). The cloud LLM path is out of scope for production. The existing local fallback becomes the _primary_ offline-capable path.
 - **Schemas:** JSON + Pydantic validation at every boundary (§5).
 - **Delivery guarantees:** Kafka at-least-once + `incident_id` idempotency (§7).
 - **High availability:** 3-broker Kafka cluster in production; the system is a monitoring overlay, so degraded monitoring is tolerable (it is not the control system).
@@ -297,9 +297,9 @@ This requires each bus's readings to arrive **in order**, which is why `raw.sign
 | Current repo                                               | Evolves into                                                                         |
 | ---------------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | `backend/simulation/` (orphaned toy feeds)                     | **gone** — the generators were deleted; the `raw.signals` frame format moved to `backend/kafka/waveform.py`, beside the `RawSignal` schema it implements. The signal producer is `scripts/produce_waveforms.py`, and later the SCADA tap |
-| `ml/fault_detector.py` (event IsolationForest)         | the **Detection service** (as-built); scores `feeder.events`, emits `anomalies.detected` |
-| `ml/fault_classifier.py` (RandomForest)                | the **short-circuit classifier + locator** — type/category/location, attached to the event |
-| `ml/feature_extractor.py` + `backend/kafka/handlers/extract.py` | the **feature-extraction bridge** — live as the `extraction` consumer group, `raw.signals` → `feeder.events` |
+| `../ml/test_bed_models/fault_detector.py` (event IsolationForest)         | the **Detection service** (as-built); scores `feeder.events`, emits `anomalies.detected` |
+| `../ml/test_bed_models/fault_classifier.py` (RandomForest)                | the **short-circuit classifier + locator** — type/category/location, attached to the event |
+| `../ml/test_bed_models/feature_extractor.py` + `backend/kafka/handlers/extract.py` | the **feature-extraction bridge** — live as the `extraction` consumer group, `raw.signals` → `feeder.events` |
 | `ml/baseline_detector.py` (time-series)                | **DELETED** — the legacy time-series path is gone; `fault_detector` is the only detector |
 | `backend/rag/` (kb_loader, vector_store, retriever)            | the **Coordinator's** SOP retrieval (with self-hosted embeddings)                    |
 | `backend/faults/` (router, service, agent, tools, schemas)     | the **Coordinator** domain (LLM + kb_retrieve + Pydantic `FaultTicket`)              |
@@ -324,9 +324,9 @@ Profiling of the testbed exports (`scripts/profile_faults.py`) found:
 
 ---
 
-## 12. Scaling to JPS
+## 12. Scaling to Power Lab
 
-JPS grid (real figures): **53 substations**, **61 transmission lines**, **138 kV / 69 kV** transmission, distribution at 24 / 13.8 / 12 kV, ~14,000 km of line. That is roughly **~150 transmission buses** (thousands if every distribution feeder is instrumented).
+Power Lab grid (real figures): **53 substations**, **61 transmission lines**, **138 kV / 69 kV** transmission, distribution at 24 / 13.8 / 12 kV, ~14,000 km of line. That is roughly **~150 transmission buses** (thousands if every distribution feeder is instrumented).
 
 **Throughput is not a constraint.** At realistic SCADA scan rates (every 2–4 s):
 
@@ -334,9 +334,9 @@ JPS grid (real figures): **53 substations**, **61 transmission lines**, **138 kV
    ~150 buses ÷ 3-sec scan ≈ ~50 messages/sec   (even thousands of feeders ≈ a few k msg/sec)
 ```
 
-Kafka handles hundreds of thousands to millions of msg/sec — JPS scale is <1% of one broker. The real engineering effort is **integration, OT security, and per-voltage-class model tuning**, never volume:
+Kafka handles hundreds of thousands to millions of msg/sec — Power Lab scale is <1% of one broker. The real engineering effort is **integration, OT security, and per-voltage-class model tuning**, never volume:
 
-- **Partitions:** ~6–12 for all of JPS (partition _by_ `bus_id`, **not one partition per bus**).
+- **Partitions:** ~6–12 for all of Power Lab (partition _by_ `bus_id`, **not one partition per bus**).
 - **Buffers:** a few hundred MB of RAM at the extreme.
 - **Modeling:** a 138 kV transmission bus behaves nothing like a 13.8 kV feeder → plan **per-voltage-class models**; the feeder-agnostic classifier (§6.1) is what makes this transfer feasible.
 
@@ -345,13 +345,13 @@ Kafka handles hundreds of thousands to millions of msg/sec — JPS scale is <1% 
 ## 13. Delivery phases
 
 ```
-   Phase 0  Backtest on historical data      → prove ROI on JPS's own numbers, zero OT risk
+   Phase 0  Backtest on historical data      → prove ROI on Power Lab's own numbers, zero OT risk
    Phase 1  Live read-only pilot (few substations)
    Phase 2  All transmission buses
    Phase 3  Distribution feeders + AMI fusion for true theft localization
 ```
 
-**Phase 0 is the proposal's strongest move:** run the detector/classifier offline against JPS historical data and show "we would have flagged these N feeders for theft (~US$X) and diagnosed these M faults faster" — turning the pitch from "trust us" into ROI on their own data, with no integration risk. The current testbed proof-of-concept is the technical pre-cursor to Phase 0.
+**Phase 0 is the proposal's strongest move:** run the detector/classifier offline against Power Lab historical data and show "we would have flagged these N feeders for theft (~US$X) and diagnosed these M faults faster" — turning the pitch from "trust us" into ROI on their own data, with no integration risk. The current testbed proof-of-concept is the technical pre-cursor to Phase 0.
 
 ---
 
@@ -361,7 +361,7 @@ Kafka handles hundreds of thousands to millions of msg/sec — JPS scale is <1% 
 2. **Hysteresis values** — `enter_n` / `exit_m` (tune on real data; relay-style "sustained for N seconds").
 3. **Self-hosted LLM choice** — specific open model + serving stack (vLLM / Ollama / TGI).
 4. **Embedding model** — confirm the HuggingFace model (e.g. `bge-small-en-v1.5` vs `all-MiniLM-L6-v2`); requires vector-DB rebuild on change.
-5. **SCADA integration mechanism** — historian API vs ICCP vs DNP3 gateway (depends on JPS's stack; assume historian export for Phase 0).
+5. **SCADA integration mechanism** — historian API vs ICCP vs DNP3 gateway (depends on Power Lab's stack; assume historian export for Phase 0).
 6. ~~**`raw.signals` schema**~~ — **RESOLVED.** It carries 3-phase waveform **frames** (one cycle per bus per message, `backend/kafka/waveform.py`), not single-magnitude SCADA. Batching per cycle rather than per sample was the part that made it affordable: ~60 msg/s/bus instead of ~2k. `scripts/produce_waveforms.py` is the producer. See §5.
 7. ~~**Live-chart fate**~~ — **RESOLVED.** The chart plots **per-cycle RMS**, reduced from the same frame the extractor consumes. Pushing ~2k raw samples/s/bus to a browser would swamp the SSE feed; RMS is ~60/s, downsamples cleanly, and is the quantity an operator already reads on SCADA, so the chart still means what it used to mean.
 8. ~~**Time-series path deprecation.**~~ — **RESOLVED.** `ml/baseline_detector.py`, `scripts/run_detection_demo.py` and the `baseline_isolation_forest.pkl` model are deleted; `fault_detector` (event path) is the single detection path. The old synthetic data/DB (`data/synthetic/*`, `synthetic_signals.db`) is deleted too; only the demo SCRIPTS remain.
@@ -387,7 +387,7 @@ Kafka handles hundreds of thousands to millions of msg/sec — JPS scale is <1% 
 | Messages                     | JSON + Pydantic validation                                                            | Enforced contracts without a Schema Registry                                 |
 | Models in production         | Self-hosted LLM + embeddings                                                          | Data sovereignty (grid data stays on-prem)                                   |
 | Security                     | Read-only, OT/IT isolated                                                             | Utility cybersecurity (IEC 62443-style)                                      |
-| Scope                        | Testbed proof → JPS phases                                                            | De-risk; lead with theft/loss ROI                                            |
+| Scope                        | Testbed proof → Power Lab phases                                                            | De-risk; lead with theft/loss ROI                                            |
 
 ---
 
@@ -397,10 +397,10 @@ The event-driven backend is running end-to-end on real infra (Docker Postgres + 
 
 ### Built ✅
 - **Pipeline:** `raw.signals → extraction → feeder.events → detection → anomalies.detected → coordinator → faulttickets → notification + persistence`, with **6 Kafka consumer groups** (extraction / detection / streaming / coordinator / notification / persistence) for fan-out.
-- **Detection (`ml/fault_detector.py`):** event IsolationForest — the single detection path (detection-as-trigger).
-- **Classification (`ml/fault_classifier.py`):** supervised RandomForest for `fault_type` / `fault_category` / `location_km`, attached to `anomalies.detected` (feeder-specific for now — see §6.1).
+- **Detection (`../ml/test_bed_models/fault_detector.py`):** event IsolationForest — the single detection path (detection-as-trigger).
+- **Classification (`../ml/test_bed_models/fault_classifier.py`):** supervised RandomForest for `fault_type` / `fault_category` / `location_km`, attached to `anomalies.detected` (feeder-specific for now — see §6.1).
 - **Coordinator (`backend/faults/`):** LangGraph ReAct agent over **any OpenAI-compatible endpoint** (Google AI Studio `gemini-3.8-flash` by default) with the single `kb_retrieve` tool, **rate-limited + bounded retries + timeout + a process endpoint-call budget**, and a **local heuristic fallback** when no endpoint is configured. `build_chat_model()` returns the native `ChatGoogleGenerativeAI` for Google and `ChatOpenAI` on a configurable `base_url` for everything else — Gemini 3.x requires a `thought_signature` echoed back with each tool result, which the OpenAI chat-completions format has no field for, so a compat-layer ReAct loop fails on its second turn. Every other provider, including the §9 move to a self-hosted model, remains a config change rather than a rewrite. `FaultTicket` uses `StrEnum` severity/status with tolerant coercion.
-- **Feature extraction DSP (`ml/feature_extractor.py`):** 1-cycle DFT phasors + Fortescue sequence + `_reduce_bus` + `_detect_disturbance`, all unit-tested; §11 `inf`/`nan` guard in place.
+- **Feature extraction DSP (`../ml/test_bed_models/feature_extractor.py`):** 1-cycle DFT phasors + Fortescue sequence + `_reduce_bus` + `_detect_disturbance`, all unit-tested; §11 `inf`/`nan` guard in place.
 - **Persistence + API:** Postgres via SQLAlchemy async + **Alembic** (`0001_initial`); `POST /faults/diagnose`, `GET /tickets`, `GET /tickets/{incident_id}`, `GET /tickets/repeat-offenders` (buses producing the same fault code more than once in a trailing window — the signal `SOP-SLG-005` and `SOP-REC-012` both escalate on, which a flat history cannot show), `GET /notifications`, SSE `/notifications/stream` + `/stream/signals`, `/health`, `/ready`.
 - **Ops:** Kafka **topic bootstrap** (`backend/kafka/admin.py`) + `.dlq` dead-letter routing on every topic; **`scripts/bootstrap.py`**; **Dockerfile + self-bootstrapping entrypoint** (waits for infra → migrate → build KB → uvicorn); per-domain configs; `httpx.AsyncClient` integration tests.
 - **The live bridge (`backend/kafka/handlers/extract.py`).** `raw.signals` now carries 3-phase waveform frames (one cycle per message per bus, `backend/kafka/waveform.py`) and a 6th consumer group reduces them to `feeder.events`, so a signal becomes a ticket without a replay script in the middle. Two things fell out of building it: the extractor's trigger had to be **latched by the worker** (`cut_window()` fires at "now", so its window always ends in the future — a batch caller does not care, a live one waits forever), and `ingest` had to stop rebuilding its buffer per sample (3.5k → 371k samples/s; real time needs 65k/s for a 34-bus feeder). Two more things had to be true before the chain produced the *right* answer, not merely an answer:
@@ -409,7 +409,7 @@ The event-driven backend is running end-to-end on real infra (Docker Postgres + 
   - **The waveform producer needed a network propagation model.** It used to fault one bus and leave the rest at nominal, which matches no training scenario — the classifier resolved every injected fault to `OPEN_3PH`, an isolated bus beside a healthy feeder being the nearest thing it had seen. `scripts/produce_waveforms.py` now applies a **measured whole-feeder profile** (the median each monitored bus recorded per fault class in `data/generated/validation_013.csv`) to every bus. Three things in that table are counter-intuitive and all three are real: voltage barely sags at feeder-head measuring points; the faulted bus is not the most extreme (b650 carries the most current, because fault current flows *from* the source); and `mean_Vunb`, not the sequence ratios, is what separates SLG (5.96 at b671) from LLG (29.96).
 
 `backend/tests/test_waveform_pipeline.py` drives waveforms through the real extractor, detector, classifier and coordinator and asserts a valid `FaultTicket` comes out; `backend/tests/test_live_chain.py` goes further and asserts the fault that went in is the fault that comes out, per fault type.
-- **Concurrency isolation (`backend/kafka/executors.py`).** Everything used to share the one default `asyncio.to_thread` pool (12 workers on an 8-CPU box). Six consumer groups each park a worker inside a blocking `consumer.poll()` essentially permanently, so when ML work piled on top, the streaming consumer's own `poll`/`commit` calls queued behind it, `raw.signals` stopped draining, and **the live signal chart froze whenever events flowed** (tickets and toasts kept arriving — they ride one short HTTP refetch, which survives a starved pool; a 20 Hz SSE feed does not). Now split: `run_kafka()` on a dedicated thread pool for librdkafka calls, `run_ml()` on a **`ProcessPoolExecutor`** so sklearn scoring can't hold the GIL and stall the event loop. Models load inside each worker (`ml/scoring.py` — picklable args only) and are warmed at startup so the ~4s cold start doesn't land on the first fault event. Falls back to a thread if the pool can't start.
+- **Concurrency isolation (`backend/kafka/executors.py`).** Everything used to share the one default `asyncio.to_thread` pool (12 workers on an 8-CPU box). Six consumer groups each park a worker inside a blocking `consumer.poll()` essentially permanently, so when ML work piled on top, the streaming consumer's own `poll`/`commit` calls queued behind it, `raw.signals` stopped draining, and **the live signal chart froze whenever events flowed** (tickets and toasts kept arriving — they ride one short HTTP refetch, which survives a starved pool; a 20 Hz SSE feed does not). Now split: `run_kafka()` on a dedicated thread pool for librdkafka calls, `run_ml()` on a **`ProcessPoolExecutor`** so sklearn scoring can't hold the GIL and stall the event loop. Models load inside each worker (`../ml/test_bed_models/scoring.py` — picklable args only) and are warmed at startup so the ~4s cold start doesn't land on the first fault event. Falls back to a thread if the pool can't start.
 - **Fast-path streaming consumer (`run_fast_consumer`).** `raw.signals` no longer uses the pause-and-commit-per-message loop (right for one LLM call per incident, hopeless at 20 readings/second — the documented ~1 msg/s cap). It consumes in batches with timed auto-commit. Trade-off: **at-most-once for this topic only** — a crash can drop a few readings from the live chart, which is transient UI data with a bounded buffer. Everything durable stays on `run_consumer` with explicit commits. Measured before/after: readings/sec through the SSE were **unchanged** during a 24s event burst (0 dropped seconds, 5.1/s either side).
 - **Assignment / ticket ownership (`backend/assignments/` + `frontend/src/features/assignments/`).** A roster of operators, one assignment row per incident, and an append-only activity log, on a dedicated `/assignments` page (a filterable table sized for storm-scale volume, and a detail panel whose Diagnosis tab reuses the incidents renderer). A five-column drag-and-drop board shipped alongside the table and was later removed — the table did everything the board did and kept working at volume, so the board was a second way to do the same writes. Kept off `fault_tickets` so Kafka redelivery cannot reset an operator's work — `backend/tests/test_assignments.py::test_assignment_survives_ticket_redelivery` pins that invariant against a real database. Optimistic concurrency (`version` → `409`) stops two operators dispatching two crews to one fault. No new topic; no auth.
 - **React operator console (`frontend/`).** Replaces the Streamlit browser for day-to-day use. Vite + React 19 + Tailwind v4 + shadcn/Radix, TanStack Query, Zustand. **Three pages, not one screen:** `/overview` is the landing page (`/` redirects to it) — stat tiles, the live signal chart and the fault-type breakdown, which together answer "how is the grid right now", the question an operator arrives with; `/incidents` is map-first — a full-bleed **offline** Jamaica basemap with substation markers, IEEE13 feeder topology and parish shading, a collapsible incident list and a floating detail panel; `/assignments` is ticket ownership (§4.8). The overview was briefly a three-detent bottom drawer on the map and is now its own page — a drawer stacked a thing you read on a thing you operate. The detail panel is one shared component (`AssignmentDetailPanel`) rendered by both the map and the assignments sheet, opening on *Diagnosis* there and *Work* here, so a fault can be assigned without leaving the map. See `frontend/README.md` for the map stack and its self-hosted assets.
@@ -434,7 +434,7 @@ The event-driven backend is running end-to-end on real infra (Docker Postgres + 
 
    **What is genuinely wrong** is separate and worth fixing on its own terms: balanced faults are marginal. At the tuned `contamination=0.01`, LLL and OPEN_2PH score within **0.03** of the decision boundary while SLG and LL sit at 0.12-0.15, and balanced-fault recall is only **80.7%**. Raising contamination to 0.05 lifts it to 89.5% for 4.8% false positives. That is a threshold-tuning decision, not a data cleanup.
 
-   **The transfer risk stands.** These features work because they correlate on *this* export; nothing says a real JPS feeder's near-zero-current buses behave the same way. That is an argument for the feeder-agnostic aggregate features of §6.1, not for guarding the ratios here.
+   **The transfer risk stands.** These features work because they correlate on *this* export; nothing says a real Power Lab feeder's near-zero-current buses behave the same way. That is an argument for the feeder-agnostic aggregate features of §6.1, not for guarding the ratios here.
 
 ```
 

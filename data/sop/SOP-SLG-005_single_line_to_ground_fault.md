@@ -4,7 +4,7 @@ SECTION: 7.1 Short-Circuit Faults — Ground Involved
 URL: https://internal.example/sops/single_line_to_ground_fault
 
 SYNTHETIC REFERENCE — generated for the MAFD knowledge base from standard
-protection practice (IEEE C37 series conventions). Not an approved JPS
+protection practice (IEEE C37 series conventions). Not an approved utility
 procedure; review and adopt through the utility's own document control before
 any operational use.
 

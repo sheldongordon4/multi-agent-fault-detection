@@ -65,7 +65,7 @@ the premises.
 
 `features/map/utils/bus-locations.ts` is the **only** place bus geography lives.
 The town coordinates are real; the bus → town assignment is **invented**, because
-JPS grid topology isn't public and nothing here is an actual substation site.
+the real grid topology isn't public and nothing here is an actual substation site.
 Replace `lat`/`lng`/`name`/`parish` when you have real values — `parish` must
 match a `parish` in `jamaica-parishes.geojson`, which is what drives the fault
 shading. `FEEDER_EDGES` in the same file is *not* invented: it's the published
