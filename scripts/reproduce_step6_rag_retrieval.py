@@ -1,5 +1,8 @@
 """
-reproduce_step6_rag_retrieval.py
+reproduce_step6_rag_retrieval.py  (LEGACY: produces nothing reported in the paper)
+
+LEGACY. Its four-SOP ground truth predates the 12-SOP corpus. Table 6 now comes from reproduce_step7_faithfulness.py and
+analyze_step7_results.py. Kept only for the record.
 ==================================
 Reproduces Table 6 in the MAFD paper: RAG retrieval evaluation using
 TF-IDF simulation as a conservative proxy for ChromaDB dense vector retrieval.
