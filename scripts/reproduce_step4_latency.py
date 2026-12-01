@@ -12,7 +12,7 @@ Measures:
 
 Paper section: 5.4, Table 4
 Note: LLM path latency is measured if Azure credentials are in .env.
-      Otherwise, the estimated range of ~2,070 ms mean / ~5,070 ms p95 is retained.
+      Otherwise the LLM row is reported as not measured.
 
 Measurement protocol (Section 4.3):
     n_events = 200 fault event rows from the 13-bus labeled dataset
@@ -205,10 +205,12 @@ def reproduce_table4() -> None:
         }
         detections.append(detection)
 
-    print(f"[step4] Timing local heuristic ticket generation...")
+    print(f"[step4] Timing local heuristic ticket generation (app fallback, including kb_retrieve)...")
+    from app.faults.service import _build_local_fault_ticket
+    _build_local_fault_ticket(detections[0])  # warm-up: loads the embedding model and ChromaDB store
     for det in detections:
         t0 = time.perf_counter()
-        _build_local_ticket(det)
+        _build_local_fault_ticket(det)
         t1 = time.perf_counter()
         times_heuristic.append((t1 - t0) * 1000)
 
@@ -239,8 +241,7 @@ def reproduce_table4() -> None:
         print(f"{'End-to-end, LLM path (measured, n=' + str(diagnosed) + ')':<50} "
               f"{llm_summary.mean_ms:>8.1f} ms {llm_summary.p95_ms:>8.1f} ms")
     else:
-        print(f"{'End-to-end, LLM path (estimated)':<50} "
-              f"{'~2,070 ms':>10} {'~5,070 ms':>10}")
+        print(f"{'End-to-end, LLM path':<50} {'not measured (Azure not configured)':>21}")
     
     print()
     print(f"Additional percentiles (ML pipeline):")

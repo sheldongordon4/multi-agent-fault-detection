@@ -151,7 +151,8 @@ def _print_table3(y_cat: pd.Series, rf_cat_pred: np.ndarray,
 
 def reproduce_tables_2_and_3() -> None:
     """Tables 2 and 3: RF vs XGBoost on fault type and category."""
-    X, y_type, y_cat, y_loc = _load_13bus()
+    data = _load_13bus()
+    X, y_type, y_cat, y_loc = data.features, data.fault_type, data.fault_category, data.location_km
 
     le_type = LabelEncoder()
     le_cat  = LabelEncoder()

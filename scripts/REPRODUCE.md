@@ -13,7 +13,7 @@ Reproduces all empirical results in:
 pip install scikit-learn xgboost numpy pandas
 ```
 
-Tested with: Python 3.10+, scikit-learn 1.3+, xgboost 2.0+. Step 7 and the LLM part of Step 4 also need the
+The paper's Layer 1 results reproduce exactly with scikit-learn 1.9.0 and xgboost 3.4.1. The Isolation Forest and Random Forest results change slightly under other scikit-learn versions, because the random number use in these estimators changes between releases (for example, scikit-learn 1.7.2 gives Isolation Forest F1 0.9528 instead of 0.9459). Step 7 and the LLM part of Step 4 also need the
 project environment (`requirements.txt`: LangChain, ChromaDB, sentence-transformers) and the `AZURE_OPENAI_*`
 settings described in `.env.example`.
 
@@ -96,7 +96,7 @@ Step 1 must be run before Steps 2 and 4. Step 5 also depends on the generated da
 
 **Detection results (Table 1) are fully reproducible** given the fixed seeds for dataset generation and model fitting.
 
-**Latency results (Table 4) are hardware-dependent.** The paper reports an ML pipeline mean of 43.9 ms and p95 of 64.6 ms (n=200), measured on the development machine. Your values will differ; the relative ordering of components is reproducible.
+**Latency results (Table 4) are hardware-dependent.** Step 4 times the app's real local fallback (`app.faults.service._build_local_fault_ticket`, including the `kb_retrieve` call) after one warm-up call. On an Apple M3 with 24 GB it gives about 5.6 ms for the ML layer and 9.9 ms for the heuristic ticket. The paper reports an ML pipeline mean of 43.9 ms and p95 of 64.6 ms (n=200), measured on the development machine. Your values will differ; the relative ordering of components is reproducible.
 
 **LLM path latency** is measured by Step 4 when Azure is configured: the paper reports 5,505.0 ms mean and 6,986.1 ms p95 end to end (n=50, sequential and rate-limited). It varies with the endpoint and network.
 
