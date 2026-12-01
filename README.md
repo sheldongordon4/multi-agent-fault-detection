@@ -73,8 +73,11 @@ The Git-tracked reproduction runners are:
 1. `scripts/reproduce_steps_1_4.py` — combined data-generation, detection,
    classification, and latency workflow.
 2. `scripts/reproduce_step5_noise_sensitivity.py`
-3. `scripts/reproduce_step6_rag_retrieval.py`
-4. `scripts/reproduce_step7_faithfulness.py`
+3. `scripts/reproduce_step7_faithfulness.py` (four runs) and `scripts/analyze_step7_results.py`
+   for Table 6 and ticket fault-type accuracy
+
+`scripts/reproduce_step6_rag_retrieval.py` is legacy (TF-IDF proxy) and is not used by the paper.
+See `scripts/REPRODUCE.md` for the full guide.
 
 Run the combined workflow with:
 

@@ -1,0 +1,206 @@
+{
+  "n_scenarios": 24,
+  "n_runs": 4,
+  "hit_at_2": 1.0,
+  "run_means": [
+    0.9666,
+    0.937,
+    0.9126,
+    0.9697
+  ],
+  "faithfulness_mean": 0.9465,
+  "faithfulness_sd_between_runs": 0.027,
+  "classes": {
+    "LL": {
+      "n": 3,
+      "faithfulness_mean": 0.9433,
+      "faithfulness_sd": 0.0879
+    },
+    "LLG": {
+      "n": 2,
+      "faithfulness_mean": 0.9155,
+      "faithfulness_sd": 0.129
+    },
+    "LLL": {
+      "n": 2,
+      "faithfulness_mean": 0.9722,
+      "faithfulness_sd": 0.0555
+    },
+    "LLLG": {
+      "n": 3,
+      "faithfulness_mean": 0.9345,
+      "faithfulness_sd": 0.0763
+    },
+    "OPEN_1PH": {
+      "n": 3,
+      "faithfulness_mean": 0.9896,
+      "faithfulness_sd": 0.0208
+    },
+    "OPEN_2PH": {
+      "n": 2,
+      "faithfulness_mean": 0.9549,
+      "faithfulness_sd": 0.0654
+    },
+    "OPEN_3PH": {
+      "n": 2,
+      "faithfulness_mean": 0.9549,
+      "faithfulness_sd": 0.0654
+    },
+    "OVERLOAD": {
+      "n": 4,
+      "faithfulness_mean": 0.9302,
+      "faithfulness_sd": 0.1267
+    },
+    "SLG": {
+      "n": 3,
+      "faithfulness_mean": 0.9327,
+      "faithfulness_sd": 0.118
+    }
+  },
+  "mean_within_scenario_sd": 0.0853,
+  "fault_type_exact": 76,
+  "fault_type_category": 92,
+  "n_tickets": 96,
+  "misclassified": [
+    {
+      "run": 1,
+      "scenario": "T06",
+      "true": "LL",
+      "ticket": "double line-to-ground fault (LLG)",
+      "faithfulness": 1.0
+    },
+    {
+      "run": 1,
+      "scenario": "T16",
+      "true": "OPEN_1PH",
+      "ticket": "open conductor / single-phasing",
+      "faithfulness": 1.0
+    },
+    {
+      "run": 1,
+      "scenario": "T17",
+      "true": "OPEN_2PH",
+      "ticket": "OPEN_1PH (single-phase open conductor / single-phasing)",
+      "faithfulness": 1.0
+    },
+    {
+      "run": 1,
+      "scenario": "T18",
+      "true": "OPEN_2PH",
+      "ticket": "open conductor / single-phasing (likely 1-phase open conductor or blown fuse)",
+      "faithfulness": 1.0
+    },
+    {
+      "run": 1,
+      "scenario": "T19",
+      "true": "OPEN_3PH",
+      "ticket": "LLG",
+      "faithfulness": 1.0
+    },
+    {
+      "run": 1,
+      "scenario": "T20",
+      "true": "OPEN_3PH",
+      "ticket": "OPEN_2PH",
+      "faithfulness": 1.0
+    },
+    {
+      "run": 2,
+      "scenario": "T05",
+      "true": "LL",
+      "ticket": "LLG",
+      "faithfulness": 0.875
+    },
+    {
+      "run": 2,
+      "scenario": "T16",
+      "true": "OPEN_1PH",
+      "ticket": "open conductor / single-phasing",
+      "faithfulness": 0.875
+    },
+    {
+      "run": 2,
+      "scenario": "T17",
+      "true": "OPEN_2PH",
+      "ticket": "OPEN_1PH / OPEN_CONDUCTOR",
+      "faithfulness": 1.0
+    },
+    {
+      "run": 2,
+      "scenario": "T18",
+      "true": "OPEN_2PH",
+      "ticket": "single-phase open conductor / single-phasing",
+      "faithfulness": 1.0
+    },
+    {
+      "run": 2,
+      "scenario": "T19",
+      "true": "OPEN_3PH",
+      "ticket": "OPEN_1PH / OPEN_2PH (open conductor / single-phasing, likely two-phase loss or severe single-phasing)",
+      "faithfulness": 1.0
+    },
+    {
+      "run": 2,
+      "scenario": "T20",
+      "true": "OPEN_3PH",
+      "ticket": "OPEN_2PH",
+      "faithfulness": 0.8889
+    },
+    {
+      "run": 3,
+      "scenario": "T18",
+      "true": "OPEN_2PH",
+      "ticket": "open conductor / single-phasing (likely 1PH open conductor)",
+      "faithfulness": 0.875
+    },
+    {
+      "run": 3,
+      "scenario": "T19",
+      "true": "OPEN_3PH",
+      "ticket": "LLG",
+      "faithfulness": 1.0
+    },
+    {
+      "run": 3,
+      "scenario": "T20",
+      "true": "OPEN_3PH",
+      "ticket": "OPEN_1PH",
+      "faithfulness": 0.875
+    },
+    {
+      "run": 4,
+      "scenario": "T16",
+      "true": "OPEN_1PH",
+      "ticket": "open conductor / single-phasing (series fault)",
+      "faithfulness": 1.0
+    },
+    {
+      "run": 4,
+      "scenario": "T17",
+      "true": "OPEN_2PH",
+      "ticket": "LLG",
+      "faithfulness": 0.875
+    },
+    {
+      "run": 4,
+      "scenario": "T18",
+      "true": "OPEN_2PH",
+      "ticket": "open conductor / single-phasing",
+      "faithfulness": 1.0
+    },
+    {
+      "run": 4,
+      "scenario": "T19",
+      "true": "OPEN_3PH",
+      "ticket": "OPEN_1PH",
+      "faithfulness": 0.875
+    },
+    {
+      "run": 4,
+      "scenario": "T20",
+      "true": "OPEN_3PH",
+      "ticket": "LLG (line-to-line-to-ground) or severe open-conductor unbalance; most consistent with mixed phase unbalance with ground involvement",
+      "faithfulness": 1.0
+    }
+  ]
+}
